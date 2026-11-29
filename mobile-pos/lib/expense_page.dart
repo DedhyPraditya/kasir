@@ -1,7 +1,11 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'app_toast.dart';
 import 'brand_colors.dart';
+import 'currency_input_formatter.dart';
+import 'floating_nav_bar.dart';
 import 'offline_store.dart';
 
 const String _expenseBackendUrl = 'https://kasir.madignet.site/api';
@@ -9,11 +13,13 @@ const String _expenseBackendUrl = 'https://kasir.madignet.site/api';
 class ExpensePage extends StatefulWidget {
   final Map<String, String> apiHeaders;
   final String kasirName;
+  final void Function(BuildContext context, AppNavTab tab)? onNavigateTab;
 
   const ExpensePage({
     super.key,
     required this.apiHeaders,
     required this.kasirName,
+    this.onNavigateTab,
   });
 
   @override
@@ -121,152 +127,23 @@ class _ExpensePageState extends State<ExpensePage> {
     }
   }
 
-  String _formatRp(dynamic val) {
-    double v = 0;
-    if (val is num) v = val.toDouble();
-    if (val is String) v = double.tryParse(val) ?? 0;
-    final s = v.toInt().toString();
-    final parts = <String>[];
-    for (int i = s.length; i > 0; i -= 3) {
-      final start = i - 3 < 0 ? 0 : i - 3;
-      parts.insert(0, s.substring(start, i));
-    }
-    return 'Rp ${parts.join('.')}';
-  }
-
-  void _showAddExpenseDialog() {
-    final amountController = TextEditingController();
-    final descController = TextEditingController();
-    String category = 'Operasional';
-
-    showModalBottomSheet(
+  Future<void> _showAddExpenseDialog() async {
+    final result = await showModalBottomSheet<
+        ({double amount, String category, String description})>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                left: 20,
-                right: 20,
-                top: 20,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Catat Pengeluaran',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => Navigator.pop(context),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: amountController,
-                    keyboardType: TextInputType.number,
-                    autofocus: true,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.red,
-                    ),
-                    decoration: InputDecoration(
-                      prefixText: 'Rp ',
-                      labelText: 'Nominal Pengeluaran *',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  DropdownButtonFormField<String>(
-                    initialValue: category,
-                    decoration: InputDecoration(
-                      labelText: 'Kategori',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    items: _categories
-                        .where((c) => c != 'Semua')
-                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) setModalState(() => category = v);
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: descController,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                      labelText: 'Keterangan *',
-                      hintText: 'Misal: Beli es batu, isi ulang gas 3kg',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  ElevatedButton(
-                    onPressed: () async {
-                      final raw = amountController.text.replaceAll(RegExp(r'[^0-9]'), '');
-                      final amount = double.tryParse(raw);
-                      final desc = descController.text.trim();
-
-                      if (amount == null || amount <= 0) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Nominal harus diisi dengan benar')),
-                        );
-                        return;
-                      }
-
-                      if (desc.isEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Keterangan tidak boleh kosong')),
-                        );
-                        return;
-                      }
-
-                      Navigator.pop(context);
-                      await _submitExpense(amount, category, desc);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: kBrandBlue,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: const Text(
-                      'Simpan Pengeluaran',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => _AddExpenseSheet(
+        categories: _categories.where((c) => c != 'Semua').toList(),
+      ),
     );
+
+    if (result != null && mounted) {
+      await _submitExpense(result.amount, result.category, result.description);
+    }
   }
 
   Future<void> _submitExpense(double amount, String category, String description) async {
@@ -292,11 +169,10 @@ class _ExpensePageState extends State<ExpensePage> {
 
       if (res.statusCode == 200 || res.statusCode == 201) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Pengeluaran berhasil dicatat.'),
-            backgroundColor: Colors.green,
-          ),
+        showAppToast(
+          context,
+          'Pengeluaran berhasil dicatat.',
+          type: AppToastType.success,
         );
         _loadExpenses();
         return;
@@ -314,11 +190,10 @@ class _ExpensePageState extends State<ExpensePage> {
     await OfflineStore.addPendingExpense(localItem);
 
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Offline: Pengeluaran tersimpan lokal & akan otomatis disinkronkan.'),
-        backgroundColor: Colors.orange,
-      ),
+    showAppToast(
+      context,
+      'Offline: Pengeluaran tersimpan lokal & akan otomatis disinkronkan.',
+      type: AppToastType.warning,
     );
     _loadExpenses();
   }
@@ -361,11 +236,19 @@ class _ExpensePageState extends State<ExpensePage> {
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal menghapus pengeluaran (koneksi terputus)')),
+        showAppToast(
+          context,
+          'Gagal menghapus pengeluaran (koneksi terputus)',
+          type: AppToastType.error,
         );
       }
     }
+  }
+
+  double _parseAmount(dynamic val) {
+    if (val is num) return val.toDouble();
+    if (val is String) return double.tryParse(val) ?? 0.0;
+    return 0.0;
   }
 
   List<Map<String, dynamic>> get _filteredExpenses {
@@ -373,9 +256,22 @@ class _ExpensePageState extends State<ExpensePage> {
     return _expenses.where((e) => e['category'] == _selectedCategory).toList();
   }
 
+  double get _displayedTotal {
+    if (_selectedCategory == 'Semua') return _totalAmount;
+    return _filteredExpenses.fold(
+      0.0,
+      (sum, item) => sum + _parseAmount(item['amount']),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final filtered = _filteredExpenses;
+    final isFiltered = _selectedCategory != 'Semua';
+
     return Scaffold(
+      extendBody: true,
+      backgroundColor: const Color(0xFFF5F7FA),
       appBar: AppBar(
         title: const Text('Pengeluaran Toko'),
         backgroundColor: kBrandBlue,
@@ -388,10 +284,18 @@ class _ExpensePageState extends State<ExpensePage> {
           ),
         ],
       ),
+      bottomNavigationBar: widget.onNavigateTab == null
+          ? null
+          : FloatingNavBar(
+              currentTab: AppNavTab.expense,
+              onTabSelected: (tab) => widget.onNavigateTab!(context, tab),
+            ),
       body: RefreshIndicator(
+        color: kBrandBlue,
         onRefresh: _loadExpenses,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 160),
           children: [
             // Card Total Hari Ini
             Card(
@@ -409,14 +313,19 @@ class _ExpensePageState extends State<ExpensePage> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'Total Pengeluaran Hari Ini',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.red.shade800,
+                        Expanded(
+                          child: Text(
+                            isFiltered
+                                ? 'Pengeluaran: $_selectedCategory'
+                                : 'Total Pengeluaran Hari Ini',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.red.shade800,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
@@ -424,7 +333,7 @@ class _ExpensePageState extends State<ExpensePage> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
-                            '${_expenses.length} Catatan',
+                            '${filtered.length} Catatan',
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
@@ -436,7 +345,7 @@ class _ExpensePageState extends State<ExpensePage> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      _formatRp(_totalAmount),
+                      formatRupiah(_displayedTotal),
                       style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.bold,
@@ -445,7 +354,9 @@ class _ExpensePageState extends State<ExpensePage> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Otomatis mengurangi kas fisik saat rekonsiliasi kasir.',
+                      isFiltered
+                          ? 'Total semua kategori: ${formatRupiah(_totalAmount)}'
+                          : 'Otomatis mengurangi kas fisik saat rekonsiliasi kasir.',
                       style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
                     ),
                   ],
@@ -468,6 +379,7 @@ class _ExpensePageState extends State<ExpensePage> {
                     label: Text(cat),
                     selected: isSelected,
                     selectedColor: kBrandBlue,
+                    backgroundColor: Colors.white,
                     labelStyle: TextStyle(
                       color: isSelected ? Colors.white : Colors.black87,
                       fontSize: 12,
@@ -490,34 +402,52 @@ class _ExpensePageState extends State<ExpensePage> {
                   child: CircularProgressIndicator(),
                 ),
               )
-            else if (_filteredExpenses.isEmpty)
+            else if (filtered.isEmpty)
               Card(
                 elevation: 0,
-                color: Colors.grey.shade50,
+                color: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                   side: BorderSide(color: Colors.grey.shade200),
                 ),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
                   child: Column(
                     children: [
-                      Icon(Icons.receipt_long_outlined, size: 48, color: Colors.black26),
-                      SizedBox(height: 10),
-                      Text(
-                        'Belum ada catatan pengeluaran hari ini.',
-                        style: TextStyle(fontSize: 13, color: Colors.black54),
+                      Icon(
+                        isFiltered && _expenses.isNotEmpty
+                            ? Icons.filter_list_off
+                            : Icons.receipt_long_outlined,
+                        size: 48,
+                        color: Colors.black26,
                       ),
+                      const SizedBox(height: 10),
+                      Text(
+                        isFiltered && _expenses.isNotEmpty
+                            ? 'Belum ada pengeluaran di kategori $_selectedCategory.'
+                            : 'Belum ada catatan pengeluaran hari ini.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 13, color: Colors.black54),
+                      ),
+                      if (isFiltered && _expenses.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        TextButton.icon(
+                          onPressed: () => setState(() => _selectedCategory = 'Semua'),
+                          icon: const Icon(Icons.refresh, size: 16),
+                          label: const Text('Reset Filter'),
+                        ),
+                      ],
                     ],
                   ),
                 ),
               )
             else
-              ..._filteredExpenses.map((exp) {
+              ...filtered.map((exp) {
                 final isPending = exp['is_pending'] == true;
                 return Card(
                   margin: const EdgeInsets.only(bottom: 10),
                   elevation: 0,
+                  color: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                     side: BorderSide(color: Colors.grey.shade200),
@@ -589,7 +519,7 @@ class _ExpensePageState extends State<ExpensePage> {
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Text(
-                              _formatRp(exp['amount']),
+                              formatRupiah(exp['amount']),
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
@@ -597,10 +527,17 @@ class _ExpensePageState extends State<ExpensePage> {
                               ),
                             ),
                             IconButton(
-                              icon: const Icon(Icons.delete_outline, size: 18, color: Colors.black38),
+                              icon: Icon(
+                                Icons.delete_outline,
+                                size: 22,
+                                color: Colors.red.shade400,
+                              ),
+                              tooltip: 'Hapus pengeluaran',
                               onPressed: () => _deleteExpense(exp),
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(),
+                              constraints: const BoxConstraints(
+                                minWidth: 44,
+                                minHeight: 44,
+                              ),
                             ),
                           ],
                         ),
@@ -618,6 +555,174 @@ class _ExpensePageState extends State<ExpensePage> {
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
         label: const Text('Catat Pengeluaran', style: TextStyle(fontWeight: FontWeight.bold)),
+      ),
+    );
+  }
+}
+
+class _AddExpenseSheet extends StatefulWidget {
+  final List<String> categories;
+
+  const _AddExpenseSheet({required this.categories});
+
+  @override
+  State<_AddExpenseSheet> createState() => _AddExpenseSheetState();
+}
+
+class _AddExpenseSheetState extends State<_AddExpenseSheet> {
+  final _amountController = TextEditingController();
+  final _descController = TextEditingController();
+  late String _category;
+  String? _amountError;
+  String? _descError;
+
+  @override
+  void initState() {
+    super.initState();
+    _category = widget.categories.isNotEmpty ? widget.categories.first : 'Operasional';
+  }
+
+  @override
+  void dispose() {
+    _amountController.dispose();
+    _descController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final raw = _amountController.text.replaceAll(RegExp(r'[^0-9]'), '');
+    final amount = double.tryParse(raw);
+    final desc = _descController.text.trim();
+
+    final amountErr = (amount == null || amount <= 0)
+        ? 'Nominal harus lebih dari 0'
+        : null;
+    final descErr = desc.isEmpty ? 'Keterangan tidak boleh kosong' : null;
+
+    if (amountErr != null || descErr != null) {
+      setState(() {
+        _amountError = amountErr;
+        _descError = descErr;
+      });
+      return;
+    }
+
+    Navigator.pop(
+      context,
+      (amount: amount!, category: _category, description: desc),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 20,
+        right: 20,
+        top: 20,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Catat Pengeluaran',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _amountController,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                ThousandsSeparatorInputFormatter(),
+              ],
+              autofocus: true,
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: Colors.red,
+              ),
+              decoration: InputDecoration(
+                prefixText: 'Rp ',
+                labelText: 'Nominal Pengeluaran *',
+                errorText: _amountError,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onChanged: (_) {
+                if (_amountError != null) {
+                  setState(() => _amountError = null);
+                }
+              },
+            ),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<String>(
+              initialValue: _category,
+              decoration: InputDecoration(
+                labelText: 'Kategori',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              items: widget.categories
+                  .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) setState(() => _category = v);
+              },
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _descController,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                labelText: 'Keterangan *',
+                hintText: 'Misal: Beli es batu, isi ulang gas 3kg',
+                errorText: _descError,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onChanged: (_) {
+                if (_descError != null) {
+                  setState(() => _descError = null);
+                }
+              },
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: _submit,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: kBrandBlue,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: const Text(
+                'Simpan Pengeluaran',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

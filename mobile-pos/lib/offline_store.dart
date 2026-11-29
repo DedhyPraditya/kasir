@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Penyimpanan lokal untuk mode offline: sesi login, cache menu, antrian
@@ -103,6 +104,24 @@ class OfflineStore {
 
   static const _keyPendingExpenses = 'pending_expenses';
   static const _keyExpensesCache = 'expenses_cache';
+  static const _keyOrdersCache = 'orders_cache';
+  static const _keyLastSeenChangelog = 'last_seen_changelog_version';
+
+  static final ValueNotifier<bool> hasUnreadChangelog = ValueNotifier<bool>(
+    false,
+  );
+
+  static Future<void> refreshUnreadChangelog(String latestVersion) async {
+    final prefs = await SharedPreferences.getInstance();
+    final seen = prefs.getString(_keyLastSeenChangelog);
+    hasUnreadChangelog.value = seen != latestVersion;
+  }
+
+  static Future<void> markChangelogSeen(String latestVersion) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyLastSeenChangelog, latestVersion);
+    hasUnreadChangelog.value = false;
+  }
 
   // --- Antrian pengeluaran offline ---
 
@@ -138,6 +157,18 @@ class OfflineStore {
   static Future<List<dynamic>> getCachedTodayExpenses() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_keyExpensesCache);
+    if (raw == null) return [];
+    return jsonDecode(raw) as List<dynamic>;
+  }
+
+  static Future<void> cacheTodayOrders(List<dynamic> orders) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyOrdersCache, jsonEncode(orders));
+  }
+
+  static Future<List<dynamic>> getCachedTodayOrders() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_keyOrdersCache);
     if (raw == null) return [];
     return jsonDecode(raw) as List<dynamic>;
   }

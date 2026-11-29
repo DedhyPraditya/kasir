@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'brand_colors.dart';
+import 'floating_nav_bar.dart';
+import 'offline_store.dart';
+
+String get kLatestChangelogVersion => _changelog.first.version;
 
 class _ChangelogEntry {
   final String version;
@@ -15,6 +19,44 @@ class _ChangelogEntry {
 }
 
 const List<_ChangelogEntry> _changelog = [
+  _ChangelogEntry(
+    version: '1.7.3',
+    date: '29 November 2026',
+    points: [
+      'Halaman Pengaturan Terpadu: Seluruh pengaturan printer Bluetooth, QRIS offline, informasi struk toko, tentang aplikasi, hingga keluar akun kini terkumpul rapi dalam satu halaman.',
+      'Tampilan Lebih Bersih & Seragam: Format harga Rupiah, warna tema, dan notifikasi pesan kini tampil lebih rapi dan nyaman dilihat di seluruh layar.',
+      'Penanda Info Pembaruan: Tanda merah pada menu Setting membantu Anda langsung mengetahui fitur dan penyempurnaan terbaru aplikasi.',
+    ],
+  ),
+  _ChangelogEntry(
+    version: '1.7.2',
+    date: '29 November 2026',
+    points: [
+      'Riwayat Transaksi Lebih Informatif: Pantau ringkasan omzet harian (Tunai & QRIS), cari transaksi dengan cepat, dan ketuk kartu transaksi untuk melihat rincian menu serta topping lengkap.',
+      'Riwayat Siap Offline: Catatan transaksi terakhir dan antrean transaksi offline tetap dapat dilihat meski koneksi internet sedang terputus.',
+      'Berbagi Struk Lebih Mulus: Bagikan gambar struk ke pelanggan secara instan tanpa layar berkedip, lengkap dengan penanda proses cetak ulang.',
+      'Pengeluaran & Tutup Kas Lebih Praktis: Nominal otomatis berformat pemisah ribuan agar bebas salah ketik, total pengeluaran menyesuaikan kategori pilihan, dan Tutup Kas tetap lancar disimpan meski tanpa printer Bluetooth.',
+    ],
+  ),
+  _ChangelogEntry(
+    version: '1.7.1',
+    date: '29 November 2026',
+    points: [
+      'Layar Kasir Lebih Luas: Katalog menu tampil lebih lega dengan penanda jumlah pesanan di tiap produk serta tarik layar untuk menyegarkan daftar menu.',
+      'Menu Navigasi Melayang: Pindah cepat antar halaman Kasir, Biaya, Tutup Kas, Riwayat, dan Setting lewat bilah menu melayang yang modern di setiap halaman.',
+      'Proses Bayar Lebih Cepat: Layar pembayaran baru hadir dengan tombol nominal cepat (Uang Pas & pecahan uang), pemisah ribuan otomatis, serta pilihan Tunai dan QRIS yang makin jelas.',
+      'Keranjang Lebih Praktis: Cek ringkasan belanja lewat bilah bawah cepat, ubah jumlah item sekali sentuh, dan kosongkan keranjang lebih mudah.',
+    ],
+  ),
+  _ChangelogEntry(
+    version: '1.7.0',
+    date: '29 November 2026',
+    points: [
+      'Tutup Kas Lebih Aman & Akurat: Peringatan jelas saat koneksi bermasalah membantu memastikan laporan Tutup Kas selalu tersimpan dengan benar.',
+      'Checkout Lebih Ringkas: Nama pelanggan kini bersifat opsional (otomatis tercatat sebagai Umum) dan status uang kurang langsung ditandai merah sebelum transaksi selesai.',
+      'Masuk Aplikasi Lebih Nyaman: Halaman login kini dilengkapi tombol tampilkan password, pengecekan isian langsung di kolom, serta pesan error yang lebih mudah dipahami.',
+    ],
+  ),
   _ChangelogEntry(
     version: '1.6.4',
     date: '8 November 2026',
@@ -144,21 +186,41 @@ const List<_ChangelogEntry> _changelog = [
   ),
 ];
 
-class AboutPage extends StatelessWidget {
-  const AboutPage({super.key});
+class AboutPage extends StatefulWidget {
+  final void Function(BuildContext context, AppNavTab tab)? onNavigateTab;
+
+  const AboutPage({super.key, this.onNavigateTab});
+
+  @override
+  State<AboutPage> createState() => _AboutPageState();
+}
+
+class _AboutPageState extends State<AboutPage> {
+  @override
+  void initState() {
+    super.initState();
+    OfflineStore.markChangelogSeen(kLatestChangelogVersion);
+  }
 
   @override
   Widget build(BuildContext context) {
     const themeColor = kBrandBlue;
 
     return Scaffold(
+      extendBody: true,
       appBar: AppBar(
         title: const Text('Tentang Aplikasi'),
         backgroundColor: themeColor,
         foregroundColor: Colors.white,
       ),
+      bottomNavigationBar: widget.onNavigateTab == null
+          ? null
+          : FloatingNavBar(
+              currentTab: null,
+              onTabSelected: (tab) => widget.onNavigateTab!(context, tab),
+            ),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
         children: [
           Center(
             child: Column(
@@ -193,11 +255,11 @@ class AboutPage extends StatelessWidget {
             return Card(
               margin: const EdgeInsets.only(bottom: 12),
               elevation: isLatest ? 2 : 0,
-              color: isLatest ? themeColor.withOpacity(0.06) : Colors.grey.shade50,
+              color: isLatest ? themeColor.withValues(alpha: 0.06) : Colors.grey.shade50,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
                 side: BorderSide(
-                  color: isLatest ? themeColor.withOpacity(0.3) : Colors.grey.shade200,
+                  color: isLatest ? themeColor.withValues(alpha: 0.3) : Colors.grey.shade200,
                 ),
               ),
               child: Padding(

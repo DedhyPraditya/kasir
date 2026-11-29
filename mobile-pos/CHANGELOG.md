@@ -2,6 +2,36 @@
 
 Semua perubahan pada aplikasi Mobile POS dicatat di file ini.
 
+## [1.7.3] - 2026-11-29
+
+### ⚙️ Halaman Pengaturan Terpadu & Tampilan Lebih Seragam
+- **Halaman Pengaturan Terpadu**: Seluruh pengaturan printer Bluetooth, QRIS offline, informasi struk toko, tentang aplikasi, hingga keluar akun kini terkumpul rapi dalam satu halaman.
+- **Tampilan Lebih Bersih & Seragam**: Format harga Rupiah, warna tema, dan notifikasi pesan kini tampil lebih rapi dan nyaman dilihat di seluruh layar.
+- **Penanda Info Pembaruan**: Tanda merah pada menu Setting membantu Anda langsung mengetahui fitur dan penyempurnaan terbaru aplikasi.
+
+## [1.7.2] - 2026-11-29
+
+### 📊 Riwayat Lebih Lengkap, Pengeluaran & Tutup Kas Makin Praktis
+- **Riwayat Transaksi Lebih Informatif**: Pantau ringkasan omzet harian (Tunai & QRIS), cari transaksi dengan cepat, dan ketuk kartu transaksi untuk melihat rincian menu serta topping lengkap.
+- **Riwayat Siap Offline**: Catatan transaksi terakhir dan antrean transaksi offline tetap dapat dilihat meski koneksi internet sedang terputus.
+- **Berbagi Struk Lebih Mulus**: Bagikan gambar struk ke pelanggan secara instan tanpa layar berkedip, lengkap dengan penanda proses cetak ulang.
+- **Pengeluaran & Tutup Kas Lebih Praktis**: Nominal otomatis berformat pemisah ribuan agar bebas salah ketik, total pengeluaran menyesuaikan kategori pilihan, dan Tutup Kas tetap lancar disimpan meski tanpa printer Bluetooth.
+
+## [1.7.1] - 2026-11-29
+
+### ✨ Wajah Baru Layar Kasir & Navigasi Melayang
+- **Layar Kasir Lebih Luas**: Katalog menu tampil lebih lega dengan penanda jumlah pesanan di tiap produk serta tarik layar untuk menyegarkan daftar menu.
+- **Menu Navigasi Melayang**: Pindah cepat antar halaman Kasir, Biaya, Tutup Kas, Riwayat, dan Setting lewat bilah menu melayang yang modern di setiap halaman.
+- **Proses Bayar Lebih Cepat**: Layar pembayaran baru hadir dengan tombol nominal cepat (Uang Pas & pecahan uang), pemisah ribuan otomatis, serta pilihan Tunai dan QRIS yang makin jelas.
+- **Keranjang Lebih Praktis**: Cek ringkasan belanja lewat bilah bawah cepat, ubah jumlah item sekali sentuh, dan kosongkan keranjang lebih mudah.
+
+## [1.7.0] - 2026-11-29
+
+### 🛡️ Transaksi Lebih Aman, Cepat & Nyaman
+- **Tutup Kas Lebih Aman & Akurat**: Peringatan jelas saat koneksi bermasalah membantu memastikan laporan Tutup Kas selalu tersimpan dengan benar.
+- **Checkout Lebih Ringkas**: Nama pelanggan kini bersifat opsional (otomatis tercatat sebagai Umum) dan status uang kurang langsung ditandai merah sebelum transaksi selesai.
+- **Masuk Aplikasi Lebih Nyaman**: Halaman login kini dilengkapi tombol tampilkan password, pengecekan isian langsung di kolom, serta pesan error yang lebih mudah dipahami.
+
 ## [1.6.4] - 2026-11-08
 
 ### 🛡️ Proteksi Anti-Bentrok Invoice & Keamanan Sinkronisasi
