@@ -123,9 +123,10 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
-    'mobile_version' => '1.7.4',
-    'mobile_build_number' => 25,
-    'mobile_changelog' => "Pembaruan Versi 1.7.4:
+    'mobile_version' => '1.7.5',
+    'mobile_build_number' => 26,
+    'mobile_changelog' => "Pembaruan Versi 1.7.5:
 • Tambah pilihan tipe pesanan: Minum di Tempat, Take Away, dan Delivery.
-• Input nominal ongkos kirim untuk pesanan Delivery dan tampil di struk.",
+• Input nominal ongkos kirim untuk pesanan Delivery dan tampil di struk.
+• Perbaikan tata letak struk thermal 32 kolom agar rapi seperti versi web.",
 ];
