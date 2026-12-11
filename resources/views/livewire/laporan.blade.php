@@ -231,6 +231,8 @@
                         <dd class="col-7 mb-1">{{ $detailOrder->created_at->format('d/m/Y H:i') }}</dd>
                         <dt class="col-5 text-muted fw-normal">Pelanggan</dt>
                         <dd class="col-7 mb-1">{{ $detailOrder->customer_name ?: '-' }}</dd>
+                        <dt class="col-5 text-muted fw-normal">Tipe Pesanan</dt>
+                        <dd class="col-7 mb-1">{{ \App\Models\Order::typeLabel($detailOrder->order_type) }}</dd>
                         <dt class="col-5 text-muted fw-normal">Metode</dt>
                         <dd class="col-7 mb-1">
                             @if($detailOrder->payment_method === 'cash')
@@ -258,6 +260,16 @@
                             <div class="fw-semibold text-nowrap">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</div>
                         </div>
                         @endforeach
+                        @if(($detailOrder->delivery_fee ?? 0) > 0)
+                        <div class="d-flex justify-content-between px-3 py-2 border-top small text-muted">
+                            <span>Subtotal</span>
+                            <span>Rp {{ number_format($detailOrder->subtotal, 0, ',', '.') }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between px-3 py-2 border-top small text-muted">
+                            <span>Ongkos Kirim</span>
+                            <span>Rp {{ number_format($detailOrder->delivery_fee, 0, ',', '.') }}</span>
+                        </div>
+                        @endif
                         <div class="d-flex justify-content-between p-3 bg-light fw-bold border-top">
                             <span>Total</span>
                             <span>Rp {{ number_format($detailOrder->total, 0, ',', '.') }}</span>

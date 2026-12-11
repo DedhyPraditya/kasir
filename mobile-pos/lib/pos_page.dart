@@ -55,6 +55,8 @@ class _PosHomePageState extends State<PosHomePage> {
   String _customerName = '';
   String _paymentMethod = 'cash';
   String _amountPaid = '';
+  String _orderType = 'dine_in';
+  double _deliveryFee = 0.0;
 
   bool _isOnline = true;
   int _pendingOrderCount = 0;
@@ -489,6 +491,9 @@ class _PosHomePageState extends State<PosHomePage> {
     required double change,
     required String createdAt,
     required List<Map<String, dynamic>> items,
+    String orderType = 'dine_in',
+    double deliveryFee = 0,
+    double? itemsSubtotal,
   }) async {
     if (!_connected) {
       _showMessage(
@@ -508,6 +513,11 @@ class _PosHomePageState extends State<PosHomePage> {
         _printer,
         'Pelanggan',
         customerName.isEmpty ? 'Umum' : customerName,
+      );
+      await ReceiptSettings.printField(
+        _printer,
+        'Tipe',
+        orderTypeLabel(orderType),
       );
       await _printer.printNewLine();
 
@@ -537,6 +547,12 @@ class _PosHomePageState extends State<PosHomePage> {
       }
 
       await _printer.printCustom('--------------------------', 1, 1);
+
+      if (deliveryFee > 0) {
+        final menuSub = itemsSubtotal ?? (subtotal - deliveryFee);
+        await _printer.printLeftRight('Subtotal', formatRupiah(menuSub), 0);
+        await _printer.printLeftRight('Ongkir', formatRupiah(deliveryFee), 0);
+      }
 
       await _printer.printLeftRight('TOTAL', formatRupiah(subtotal), 1);
       await _printer.printLeftRight(
@@ -708,12 +724,15 @@ class _PosHomePageState extends State<PosHomePage> {
   }
 
   Future<void> _syncOrder(String invoiceNumber) async {
+    final totalWithDelivery = _subtotal + _deliveryFee;
     final payload = {
       'invoice_number': invoiceNumber,
       'client_uuid': _generateClientUuid(),
       'customer_name': _customerName,
+      'order_type': _orderType,
       'subtotal': _subtotal,
-      'total': _subtotal,
+      'delivery_fee': _deliveryFee,
+      'total': totalWithDelivery,
       'payment_method': _paymentMethod,
       'status': 'completed',
       'created_at': DateTime.now().toIso8601String(),
@@ -853,6 +872,8 @@ class _PosHomePageState extends State<PosHomePage> {
     _customerName = result.customerName;
     _paymentMethod = result.paymentMethod;
     _amountPaid = result.amountPaid;
+    _orderType = result.orderType;
+    _deliveryFee = result.deliveryFee;
 
     final invoiceNumber = _generateInvoiceNumber();
     await _syncOrder(invoiceNumber);
@@ -865,7 +886,10 @@ class _PosHomePageState extends State<PosHomePage> {
     final currentCustomer = _customerName;
     final currentPayment = _paymentMethod;
     final currentAmountPaidStr = _amountPaid;
-    final currentSubtotal = _subtotal;
+    final currentOrderType = _orderType;
+    final currentDeliveryFee = _deliveryFee;
+    final currentItemsSubtotal = _subtotal;
+    final currentSubtotal = _subtotal + currentDeliveryFee;
     final amountPaidVal = (int.tryParse(
               currentAmountPaidStr.replaceAll(RegExp(r'[^0-9]'), ''),
             ) ??
@@ -896,6 +920,8 @@ class _PosHomePageState extends State<PosHomePage> {
       _customerName = '';
       _paymentMethod = 'cash';
       _amountPaid = '';
+      _orderType = 'dine_in';
+      _deliveryFee = 0.0;
     });
 
     if (!mounted) return;
@@ -910,6 +936,9 @@ class _PosHomePageState extends State<PosHomePage> {
         change: changeVal,
         createdAt: tanggalStr,
         items: formattedItems,
+        orderType: currentOrderType,
+        deliveryFee: currentDeliveryFee,
+        itemsSubtotal: currentItemsSubtotal,
       );
       if (!mounted) return;
       await showCheckoutSuccessDialog(
@@ -920,6 +949,8 @@ class _PosHomePageState extends State<PosHomePage> {
         amountPaid: amountPaidVal,
         change: changeVal,
         autoPrinted: true,
+        orderType: currentOrderType,
+        deliveryFee: currentDeliveryFee,
       );
     } else {
       await showCheckoutSuccessDialog(
@@ -930,6 +961,8 @@ class _PosHomePageState extends State<PosHomePage> {
         amountPaid: amountPaidVal,
         change: changeVal,
         autoPrinted: false,
+        orderType: currentOrderType,
+        deliveryFee: currentDeliveryFee,
         onPreviewAndPrint: () async {
           final thermalLines = buildThermalLines(
             receiptSettings: _receiptSettings,
@@ -942,6 +975,9 @@ class _PosHomePageState extends State<PosHomePage> {
             change: changeVal,
             createdAt: tanggalStr,
             items: formattedItems,
+            orderType: currentOrderType,
+            deliveryFee: currentDeliveryFee,
+            itemsSubtotal: currentItemsSubtotal,
           );
           if (!mounted) return;
           await showReceiptPreviewDialog(
@@ -956,6 +992,9 @@ class _PosHomePageState extends State<PosHomePage> {
               change: changeVal,
               createdAt: tanggalStr,
               items: formattedItems,
+              orderType: currentOrderType,
+              deliveryFee: currentDeliveryFee,
+              itemsSubtotal: currentItemsSubtotal,
             ),
           );
         },

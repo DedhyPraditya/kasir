@@ -21,6 +21,8 @@ class OrderSyncController extends Controller
             'invoice_number' => ['required', 'string', 'max:255'],
             'client_uuid' => ['nullable', 'uuid'],
             'customer_name' => ['nullable', 'string', 'max:255'],
+            'order_type' => ['nullable', 'string', Rule::in(['dine_in', 'take_away', 'delivery'])],
+            'delivery_fee' => ['nullable', 'numeric', 'min:0'],
             // Nominal dari aplikasi hanya dibaca untuk kompatibilitas; harga dihitung ulang di server.
             'subtotal' => ['nullable', 'numeric', 'min:0'],
             'total' => ['nullable', 'numeric', 'min:0'],
@@ -124,7 +126,10 @@ class OrderSyncController extends Controller
             ];
         }
 
-        $total = collect($lines)->sum('subtotal');
+        $orderType = $data['order_type'] ?? 'dine_in';
+        $deliveryFee = $orderType === 'delivery' ? (float) ($data['delivery_fee'] ?? 0) : 0.0;
+        $subtotal = collect($lines)->sum('subtotal');
+        $total = $subtotal + $deliveryFee;
 
         // H3: Batasi rentang created_at agar tidak bisa dimanipulasi ke masa depan atau terlalu lampau (> 14 hari).
         $orderTimestamp = now();
@@ -138,12 +143,14 @@ class OrderSyncController extends Controller
             }
         }
 
-        $order = DB::transaction(function () use ($data, $lines, $total, $clientUuid, $orderTimestamp) {
+        $order = DB::transaction(function () use ($data, $lines, $subtotal, $deliveryFee, $total, $orderType, $clientUuid, $orderTimestamp) {
             $order = Order::create([
                 'invoice_number' => $data['invoice_number'],
                 'client_uuid' => $clientUuid,
                 'customer_name' => $data['customer_name'] ?? null,
-                'subtotal' => $total,
+                'order_type' => $orderType,
+                'subtotal' => $subtotal,
+                'delivery_fee' => $deliveryFee,
                 'total' => $total,
                 'payment_method' => $data['payment_method'] ?? null,
                 'status' => $data['status'],
@@ -192,7 +199,9 @@ class OrderSyncController extends Controller
                     'id' => $order->id,
                     'invoice_number' => $order->invoice_number,
                     'customer_name' => $order->customer_name,
+                    'order_type' => $order->order_type ?? 'dine_in',
                     'subtotal' => (float) $order->subtotal,
+                    'delivery_fee' => (float) ($order->delivery_fee ?? 0),
                     'total' => (float) $order->total,
                     'payment_method' => $order->payment_method,
                     'status' => $order->status,

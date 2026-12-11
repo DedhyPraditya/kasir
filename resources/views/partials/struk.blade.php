@@ -35,6 +35,9 @@
     <div class="d-flex justify-content-between">
         <strong>Pelanggan</strong><strong class="text-end">{{ $order->customer_name ?: 'Umum' }}</strong>
     </div>
+    <div class="d-flex justify-content-between">
+        <strong>Tipe</strong><strong class="text-end">{{ \App\Models\Order::typeLabel($order->order_type) }}</strong>
+    </div>
 </div>
 
 <!-- Isi Pesanan -->
@@ -61,6 +64,16 @@
 
 <!-- Total & Pembayaran -->
 <div class="mb-4" style="font-size: 14px;">
+    @if(($order->delivery_fee ?? 0) > 0)
+    <div class="d-flex justify-content-between">
+        <span>Subtotal</span>
+        <span>Rp {{ number_format($order->subtotal, 0, ',', '.') }}</span>
+    </div>
+    <div class="d-flex justify-content-between">
+        <span>Ongkir</span>
+        <span>Rp {{ number_format($order->delivery_fee, 0, ',', '.') }}</span>
+    </div>
+    @endif
     <div class="d-flex justify-content-between fw-bold">
         <span>TOTAL</span>
         <span>Rp {{ number_format($order->total, 0, ',', '.') }}</span>

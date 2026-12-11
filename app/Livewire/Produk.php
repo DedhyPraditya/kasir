@@ -128,18 +128,36 @@ class Produk extends Component
             'categoryName.required' => 'Nama kategori wajib diisi.',
         ]);
 
+        $slug = Str::slug($this->categoryName);
+
+        if ($slug === '') {
+            $this->addError('categoryName', 'Nama kategori harus mengandung huruf atau angka.');
+            return;
+        }
+
+        $duplicateExists = Category::where('slug', $slug)
+            ->when($this->isEditCategory, fn ($q) => $q->where('id', '!=', $this->categoryId))
+            ->exists();
+
+        if ($duplicateExists) {
+            $message = 'Nama kategori sudah digunakan. Silakan gunakan nama yang berbeda.';
+            $this->addError('categoryName', $message);
+            session()->flash('error', $message);
+            return;
+        }
+
         if ($this->isEditCategory) {
             $category = Category::findOrFail($this->categoryId);
             $category->update([
                 'name' => $this->categoryName,
-                'slug' => Str::slug($this->categoryName),
+                'slug' => $slug,
                 'allow_topping' => $this->categoryAllowTopping,
             ]);
             session()->flash('message', 'Kategori berhasil diperbarui.');
         } else {
             Category::create([
                 'name' => $this->categoryName,
-                'slug' => Str::slug($this->categoryName),
+                'slug' => $slug,
                 'allow_topping' => $this->categoryAllowTopping,
             ]);
             session()->flash('message', 'Kategori berhasil ditambahkan.');
@@ -251,9 +269,27 @@ class Produk extends Component
             'variants.*.price.min' => 'Harga varian tidak boleh kurang dari 0.',
         ]);
 
+        $slug = Str::slug($this->name);
+
+        if ($slug === '') {
+            $this->addError('name', 'Nama produk harus mengandung huruf atau angka.');
+            return;
+        }
+
+        $duplicateExists = Product::where('slug', $slug)
+            ->when($this->isEdit, fn ($q) => $q->where('id', '!=', $this->productId))
+            ->exists();
+
+        if ($duplicateExists) {
+            $message = 'Nama produk sudah ada. Silakan gunakan nama yang berbeda.';
+            $this->addError('name', $message);
+            session()->flash('error', $message);
+            return;
+        }
+
         $data = [
             'name'        => $this->name,
-            'slug'        => Str::slug($this->name),
+            'slug'        => $slug,
             'category_id' => $this->category_id,
             'base_price'  => $this->base_price,
             'description' => $this->description,
@@ -349,8 +385,19 @@ class Produk extends Component
             'toppingIsActive' => 'boolean',
         ]);
 
+        $duplicateTopping = Topping::whereRaw('LOWER(name) = ?', [mb_strtolower(trim($this->toppingName))])
+            ->when($this->isEditTopping, fn ($q) => $q->where('id', '!=', $this->toppingId))
+            ->exists();
+
+        if ($duplicateTopping) {
+            $message = 'Nama topping sudah ada. Silakan gunakan nama yang berbeda.';
+            $this->addError('toppingName', $message);
+            session()->flash('error', $message);
+            return;
+        }
+
         $data = [
-            'name'      => $this->toppingName,
+            'name'      => trim($this->toppingName),
             'price'     => $this->toppingPrice,
             'is_active' => $this->toppingIsActive,
         ];

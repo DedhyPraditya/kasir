@@ -359,6 +359,11 @@
                     <div class="text-center mb-4">
                         <p class="text-muted mb-1">Total Tagihan</p>
                         <h2 class="fw-bold text-success">Rp {{ number_format($this->total, 0, ',', '.') }}</h2>
+                        @if($this->deliveryFeeAmount > 0)
+                            <small class="text-muted">
+                                Menu: Rp {{ number_format($this->subtotal, 0, ',', '.') }} + Ongkir: Rp {{ number_format($this->deliveryFeeAmount, 0, ',', '.') }}
+                            </small>
+                        @endif
                     </div>
 
                     <div class="mb-3">
@@ -366,6 +371,38 @@
                         <input type="text" class="form-control @error('customerName') is-invalid @enderror" wire:model.live="customerName" placeholder="Wajib isi nama pelanggan">
                         @error('customerName') <span class="text-danger small mt-1 d-block">{{ $message }}</span> @enderror
                     </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Tipe Pesanan</label>
+                        <div class="d-flex gap-2">
+                            <label class="form-check flex-fill border rounded p-2 text-center mb-0 {{ $orderType === 'dine_in' ? 'border-success bg-success bg-opacity-10 fw-bold text-success' : '' }}" style="cursor: pointer; font-size: 0.85rem;" for="type_dine_in">
+                                <input class="form-check-input d-none" type="radio" name="orderType" id="type_dine_in" value="dine_in" wire:model.live="orderType">
+                                <i class="bi bi-cup-hot d-block fs-5 mb-1"></i>
+                                Minum di Tempat
+                            </label>
+                            <label class="form-check flex-fill border rounded p-2 text-center mb-0 {{ $orderType === 'take_away' ? 'border-success bg-success bg-opacity-10 fw-bold text-success' : '' }}" style="cursor: pointer; font-size: 0.85rem;" for="type_take_away">
+                                <input class="form-check-input d-none" type="radio" name="orderType" id="type_take_away" value="take_away" wire:model.live="orderType">
+                                <i class="bi bi-bag d-block fs-5 mb-1"></i>
+                                Take Away
+                            </label>
+                            <label class="form-check flex-fill border rounded p-2 text-center mb-0 {{ $orderType === 'delivery' ? 'border-success bg-success bg-opacity-10 fw-bold text-success' : '' }}" style="cursor: pointer; font-size: 0.85rem;" for="type_delivery">
+                                <input class="form-check-input d-none" type="radio" name="orderType" id="type_delivery" value="delivery" wire:model.live="orderType">
+                                <i class="bi bi-bicycle d-block fs-5 mb-1"></i>
+                                Delivery
+                            </label>
+                        </div>
+                    </div>
+
+                    @if($orderType === 'delivery')
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Ongkos Kirim <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text">Rp</span>
+                                <input type="number" min="0" class="form-control @error('deliveryFee') is-invalid @enderror" wire:model.live.debounce.300ms="deliveryFee" placeholder="0">
+                            </div>
+                            @error('deliveryFee') <span class="text-danger small mt-1 d-block">{{ $message }}</span> @enderror
+                        </div>
+                    @endif
 
                     <div class="mb-4" style="{{ empty(trim($customerName)) ? 'opacity: 0.5; pointer-events: none;' : '' }}">
                         <label class="form-label fw-bold">Metode Pembayaran</label>

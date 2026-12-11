@@ -16,6 +16,7 @@ import 'brand_colors.dart';
 import 'currency_input_formatter.dart';
 import 'floating_nav_bar.dart';
 import 'offline_store.dart';
+import 'pos_models.dart';
 import 'receipt_settings.dart';
 
 const String _historyBackendUrl = 'https://kasir.madignet.site/api';
@@ -226,6 +227,9 @@ class _HistoryPageState extends State<HistoryPage> {
     required double total,
     required String createdAt,
     required List<Map<String, dynamic>> items,
+    String orderType = 'dine_in',
+    double deliveryFee = 0,
+    double? itemsSubtotal,
   }) async {
     if (_busyPrintInvoice != null) return;
 
@@ -256,6 +260,11 @@ class _HistoryPageState extends State<HistoryPage> {
         'Pelanggan',
         customer.isEmpty ? 'Umum' : customer,
       );
+      await ReceiptSettings.printField(
+        widget.printer,
+        'Tipe',
+        orderTypeLabel(orderType),
+      );
       await widget.printer.printNewLine();
 
       for (final item in items) {
@@ -274,6 +283,11 @@ class _HistoryPageState extends State<HistoryPage> {
       }
 
       await widget.printer.printCustom('--------------------------', 1, 1);
+      if (deliveryFee > 0) {
+        final menuSub = itemsSubtotal ?? (total - deliveryFee);
+        await widget.printer.printLeftRight('Subtotal', formatRupiah(menuSub), 0);
+        await widget.printer.printLeftRight('Ongkir', formatRupiah(deliveryFee), 0);
+      }
       await widget.printer.printLeftRight('TOTAL', formatRupiah(total), 1);
       await widget.printer.printLeftRight('Metode', method.toUpperCase(), 0);
       await widget.printer.printNewLine();
@@ -308,6 +322,9 @@ class _HistoryPageState extends State<HistoryPage> {
     required double total,
     required String createdAt,
     required List<Map<String, dynamic>> items,
+    String orderType = 'dine_in',
+    double deliveryFee = 0,
+    double? itemsSubtotal,
   }) async {
     if (_busyShareInvoice != null || !mounted) return;
 
@@ -336,6 +353,9 @@ class _HistoryPageState extends State<HistoryPage> {
                 items: items,
                 kasirName: widget.kasirName,
                 settings: widget.receiptSettings,
+                orderType: orderType,
+                deliveryFee: deliveryFee,
+                itemsSubtotal: itemsSubtotal,
               ),
             ),
           ),
@@ -394,6 +414,9 @@ class _HistoryPageState extends State<HistoryPage> {
   void _showOrderDetailSheet(Map<String, dynamic> order) {
     final invoice = (order['invoice_number'] ?? '').toString();
     final customer = (order['customer_name'] ?? '').toString().trim();
+    final orderType = (order['order_type'] ?? 'dine_in').toString();
+    final deliveryFee = _parseDouble(order['delivery_fee']);
+    final itemsSubtotal = _parseDouble(order['subtotal']);
     final total = _parseDouble(order['total']);
     final method = (order['payment_method'] ?? 'cash').toString();
     final createdAt = _formatDate((order['created_at'] ?? '').toString());
@@ -530,6 +553,7 @@ class _HistoryPageState extends State<HistoryPage> {
                               'Pelanggan',
                               customer.isEmpty ? 'Umum' : customer,
                             ),
+                            _detailMetaRow('Tipe', orderTypeLabel(orderType)),
                           ],
                         ),
                       ),
@@ -607,6 +631,36 @@ class _HistoryPageState extends State<HistoryPage> {
                         ),
                       ),
                       const Divider(height: 20),
+                      if (deliveryFee > 0) ...[
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Subtotal',
+                              style: TextStyle(fontSize: 13, color: Colors.grey),
+                            ),
+                            Text(
+                              formatRupiah(itemsSubtotal > 0 ? itemsSubtotal : (total - deliveryFee)),
+                              style: const TextStyle(fontSize: 13, color: Colors.grey),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Ongkos Kirim',
+                              style: TextStyle(fontSize: 13, color: Colors.grey),
+                            ),
+                            Text(
+                              formatRupiah(deliveryFee),
+                              style: const TextStyle(fontSize: 13, color: Colors.grey),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                      ],
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -643,6 +697,9 @@ class _HistoryPageState extends State<HistoryPage> {
                                         total: total,
                                         createdAt: createdAt,
                                         items: items,
+                                        orderType: orderType,
+                                        deliveryFee: deliveryFee,
+                                        itemsSubtotal: itemsSubtotal,
                                       );
                                       if (sheetCtx.mounted) {
                                         setSheetState(() {});
@@ -686,6 +743,9 @@ class _HistoryPageState extends State<HistoryPage> {
                                         total: total,
                                         createdAt: createdAt,
                                         items: items,
+                                        orderType: orderType,
+                                        deliveryFee: deliveryFee,
+                                        itemsSubtotal: itemsSubtotal,
                                       );
                                       if (sheetCtx.mounted) {
                                         setSheetState(() {});
@@ -878,6 +938,9 @@ class _HistoryPageState extends State<HistoryPage> {
   Widget _buildOrderCard(Map<String, dynamic> order) {
     final invoice = (order['invoice_number'] ?? '').toString();
     final customer = (order['customer_name'] ?? '').toString().trim();
+    final orderType = (order['order_type'] ?? 'dine_in').toString();
+    final deliveryFee = _parseDouble(order['delivery_fee']);
+    final itemsSubtotal = _parseDouble(order['subtotal']);
     final total = _parseDouble(order['total']);
     final method = (order['payment_method'] ?? 'cash').toString();
     final createdAt = _formatDate((order['created_at'] ?? '').toString());
@@ -1060,6 +1123,9 @@ class _HistoryPageState extends State<HistoryPage> {
                                   total: total,
                                   createdAt: createdAt,
                                   items: items,
+                                  orderType: orderType,
+                                  deliveryFee: deliveryFee,
+                                  itemsSubtotal: itemsSubtotal,
                                 ),
                       ),
                       const SizedBox(width: 8),
@@ -1096,6 +1162,9 @@ class _HistoryPageState extends State<HistoryPage> {
                                   total: total,
                                   createdAt: createdAt,
                                   items: items,
+                                  orderType: orderType,
+                                  deliveryFee: deliveryFee,
+                                  itemsSubtotal: itemsSubtotal,
                                 ),
                       ),
                     ],
@@ -1402,6 +1471,9 @@ class _ReceiptImageWidget extends StatelessWidget {
   final List<Map<String, dynamic>> items;
   final String kasirName;
   final ReceiptSettings settings;
+  final String orderType;
+  final double deliveryFee;
+  final double? itemsSubtotal;
 
   const _ReceiptImageWidget({
     required this.invoice,
@@ -1412,6 +1484,9 @@ class _ReceiptImageWidget extends StatelessWidget {
     required this.items,
     required this.kasirName,
     required this.settings,
+    this.orderType = 'dine_in',
+    this.deliveryFee = 0,
+    this.itemsSubtotal,
   });
 
   @override
@@ -1445,6 +1520,7 @@ class _ReceiptImageWidget extends StatelessWidget {
           _row('Tgl', createdAt),
           _row('Kasir', kasirName),
           _row('Pelanggan', customer.isEmpty ? 'Umum' : customer),
+          _row('Tipe', orderTypeLabel(orderType)),
           const Divider(thickness: 1),
           ...items.map((item) {
             final int qty = item['quantity'] as int;
@@ -1499,6 +1575,34 @@ class _ReceiptImageWidget extends StatelessWidget {
             );
           }),
           const Divider(thickness: 1),
+          if (deliveryFee > 0) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Subtotal',
+                  style: TextStyle(fontFamily: 'Courier', fontSize: 11),
+                ),
+                Text(
+                  formatRupiah((itemsSubtotal != null && itemsSubtotal! > 0) ? itemsSubtotal! : (total - deliveryFee)),
+                  style: const TextStyle(fontFamily: 'Courier', fontSize: 11),
+                ),
+              ],
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Ongkir',
+                  style: TextStyle(fontFamily: 'Courier', fontSize: 11),
+                ),
+                Text(
+                  formatRupiah(deliveryFee),
+                  style: const TextStyle(fontFamily: 'Courier', fontSize: 11),
+                ),
+              ],
+            ),
+          ],
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [

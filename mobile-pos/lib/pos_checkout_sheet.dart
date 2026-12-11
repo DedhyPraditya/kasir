@@ -13,6 +13,8 @@ typedef CheckoutResult = ({
   String customerName,
   String paymentMethod,
   String amountPaid,
+  String orderType,
+  double deliveryFee,
 });
 
 class CheckoutSheet extends StatefulWidget {
@@ -38,9 +40,12 @@ class CheckoutSheet extends StatefulWidget {
 class _CheckoutSheetState extends State<CheckoutSheet> {
   final _customerController = TextEditingController();
   final _amountController = TextEditingController();
+  final _deliveryFeeController = TextEditingController();
 
   String _paymentMethod = 'cash';
+  String _orderType = 'dine_in';
   String? _cashError;
+  String? _deliveryFeeError;
   String? _qrisBase64;
   bool _qrisLoading = false;
   String? _qrisError;
@@ -50,6 +55,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
   void dispose() {
     _customerController.dispose();
     _amountController.dispose();
+    _deliveryFeeController.dispose();
     super.dispose();
   }
 
@@ -57,6 +63,14 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
     final digits = _amountController.text.replaceAll(RegExp(r'[^0-9]'), '');
     return int.tryParse(digits) ?? 0;
   }
+
+  double get _deliveryFeeValue {
+    if (_orderType != 'delivery') return 0.0;
+    final digits = _deliveryFeeController.text.replaceAll(RegExp(r'[^0-9]'), '');
+    return (int.tryParse(digits) ?? 0).toDouble();
+  }
+
+  double get _effectiveTotal => widget.total + _deliveryFeeValue;
 
   Future<void> _loadQrisImage() async {
     if (!widget.isOnline) {
@@ -81,7 +95,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
       final response = await http
           .get(
             Uri.parse(
-              '${widget.backendUrl}/qris/dynamic?amount=${widget.total.round()}',
+              '${widget.backendUrl}/qris/dynamic?amount=${_effectiveTotal.round()}',
             ),
             headers: widget.apiHeaders,
           )
@@ -121,12 +135,19 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
   }
 
   void _submit() {
+    if (_orderType == 'delivery' && _deliveryFeeController.text.trim().isEmpty) {
+      setState(() {
+        _deliveryFeeError = 'Masukkan nominal ongkos kirim.';
+      });
+      return;
+    }
+
     final paid = _amountPaidValue;
-    if (_paymentMethod == 'cash' && paid < widget.total) {
+    if (_paymentMethod == 'cash' && paid < _effectiveTotal) {
       setState(() {
         _cashError = paid == 0
             ? 'Masukkan nominal uang tunai.'
-            : 'Nominal kurang ${formatRupiah(widget.total - paid)}.';
+            : 'Nominal kurang ${formatRupiah(_effectiveTotal - paid)}.';
       });
       return;
     }
@@ -139,7 +160,69 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
       customerName: customer,
       paymentMethod: _paymentMethod,
       amountPaid: paid.toString(),
+      orderType: _orderType,
+      deliveryFee: _deliveryFeeValue,
     ));
+  }
+
+  Widget _buildOrderTypeOption({
+    required String value,
+    required IconData icon,
+    required String label,
+  }) {
+    final selected = _orderType == value;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () {
+          setState(() {
+            _orderType = value;
+            if (value != 'delivery') {
+              _deliveryFeeController.clear();
+              _deliveryFeeError = null;
+            }
+            _cashError = null;
+          });
+          if (_paymentMethod == 'qris') {
+            _loadQrisImage();
+          }
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+          decoration: BoxDecoration(
+            color: selected
+                ? kBrandBlue.withValues(alpha: 0.1)
+                : Colors.grey.shade50,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? kBrandBlue : Colors.grey.shade300,
+              width: selected ? 1.8 : 1,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 18,
+                color: selected ? kBrandBlue : Colors.grey.shade700,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: selected ? kBrandBlue : Colors.grey.shade800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildMethodOption({
@@ -199,9 +282,10 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
   @override
   Widget build(BuildContext context) {
     final paid = _amountPaidValue;
-    final isShort = paid > 0 && paid < widget.total;
-    final shortfall = widget.total - paid;
-    final change = paid >= widget.total ? paid - widget.total : 0.0;
+    final totalWithDelivery = _effectiveTotal;
+    final isShort = paid > 0 && paid < totalWithDelivery;
+    final shortfall = totalWithDelivery - paid;
+    final change = paid >= totalWithDelivery ? paid - totalWithDelivery : 0.0;
 
     final quickAmounts = [
       10000,
@@ -209,7 +293,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
       50000,
       100000,
       200000,
-    ].where((a) => a > widget.total).take(4).toList();
+    ].where((a) => a > totalWithDelivery).take(4).toList();
 
     return Padding(
       padding: EdgeInsets.only(
@@ -268,13 +352,23 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    formatRupiah(widget.total),
+                    formatRupiah(totalWithDelivery),
                     style: const TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
                       color: kBrandBlue,
                     ),
                   ),
+                  if (_deliveryFeeValue > 0) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'Menu ${formatRupiah(widget.total)} + Ongkir ${formatRupiah(_deliveryFeeValue)}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: kBrandBlueDeep,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -291,6 +385,63 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                 ),
               ),
             ),
+            const SizedBox(height: 14),
+            const Text(
+              'Tipe Pesanan',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                _buildOrderTypeOption(
+                  value: 'dine_in',
+                  icon: Icons.local_cafe_outlined,
+                  label: 'Minum di Tempat',
+                ),
+                const SizedBox(width: 8),
+                _buildOrderTypeOption(
+                  value: 'take_away',
+                  icon: Icons.shopping_bag_outlined,
+                  label: 'Take Away',
+                ),
+                const SizedBox(width: 8),
+                _buildOrderTypeOption(
+                  value: 'delivery',
+                  icon: Icons.delivery_dining_outlined,
+                  label: 'Delivery',
+                ),
+              ],
+            ),
+            if (_orderType == 'delivery') ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _deliveryFeeController,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  ThousandsSeparatorInputFormatter(),
+                ],
+                decoration: InputDecoration(
+                  prefixText: 'Rp ',
+                  labelText: 'Ongkos Kirim',
+                  hintText: '0',
+                  errorText: _deliveryFeeError,
+                  prefixIcon: const Icon(Icons.local_shipping_outlined),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onChanged: (_) {
+                  setState(() {
+                    _deliveryFeeError = null;
+                    _cashError = null;
+                  });
+                  if (_paymentMethod == 'qris') {
+                    _loadQrisImage();
+                  }
+                },
+              ),
+            ],
             const SizedBox(height: 14),
             const Text(
               'Metode Pembayaran',
@@ -356,7 +507,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                     ),
                     backgroundColor: kBrandBlue.withValues(alpha: 0.08),
                     side: BorderSide(color: kBrandBlue.withValues(alpha: 0.3)),
-                    onPressed: () => _setQuickCash(widget.total.round()),
+                    onPressed: () => _setQuickCash(totalWithDelivery.round()),
                   ),
                   ...quickAmounts.map(
                     (amount) => ActionChip(
@@ -541,7 +692,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                     if (_qrisBase64 == null) ...[
                       const SizedBox(height: 10),
                       Text(
-                        'Silakan scan QRIS untuk membayar ${formatRupiah(widget.total)}.',
+                        'Silakan scan QRIS untuk membayar ${formatRupiah(totalWithDelivery)}.',
                         textAlign: TextAlign.center,
                         style: const TextStyle(fontSize: 12),
                       ),
@@ -580,7 +731,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                       ),
                     ),
                     child: Text(
-                      'Bayar • ${formatRupiah(widget.total)}',
+                      'Bayar • ${formatRupiah(totalWithDelivery)}',
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),

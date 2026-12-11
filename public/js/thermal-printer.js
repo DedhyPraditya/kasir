@@ -116,6 +116,7 @@
         info('Tgl', r.date);
         if (r.kasir) info('Kasir', r.kasir);
         info('Pelanggan', r.customer || 'Umum');
+        if (r.order_type) info('Tipe', r.order_type);
         divider();
 
         // Item
@@ -129,6 +130,10 @@
         divider();
 
         // Total & pembayaran
+        if (r.delivery_fee && Number(r.delivery_fee) > 0) {
+            line(leftRight('Subtotal', 'Rp ' + rupiah(r.subtotal)));
+            line(leftRight('Ongkir', 'Rp ' + rupiah(r.delivery_fee)));
+        }
         bold(true); line(leftRight('TOTAL', 'Rp ' + rupiah(r.total))); bold(false);
         line(leftRight('Metode', String(r.method || '').toUpperCase()));
         if (r.paid !== null && r.paid !== undefined) {

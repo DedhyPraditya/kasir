@@ -161,6 +161,17 @@ double parsePosDouble(dynamic val) {
   return 0.0;
 }
 
+String orderTypeLabel(String? type) {
+  switch (type) {
+    case 'take_away':
+      return 'Take Away';
+    case 'delivery':
+      return 'Delivery';
+    default:
+      return 'Minum di Tempat';
+  }
+}
+
 /// Menghasilkan baris-baris teks persis seperti output printer thermal.
 List<ThermalLine> buildThermalLines({
   required ReceiptSettings receiptSettings,
@@ -173,6 +184,9 @@ List<ThermalLine> buildThermalLines({
   required double change,
   required String createdAt,
   required List<Map<String, dynamic>> items,
+  String orderType = 'dine_in',
+  double deliveryFee = 0,
+  double? itemsSubtotal,
   int thermalWidth = 32,
 }) {
   final lines = <ThermalLine>[];
@@ -195,6 +209,7 @@ List<ThermalLine> buildThermalLines({
     ['Tgl', createdAt],
     ['Kasir', kasirName],
     ['Pelanggan', customerName.isEmpty ? 'Umum' : customerName],
+    ['Tipe', orderTypeLabel(orderType)],
   ]) {
     for (final line
         in ReceiptSettings.fieldLines(field[0], field[1], width: thermalWidth)) {
@@ -234,6 +249,24 @@ List<ThermalLine> buildThermalLines({
   }
 
   lines.add(ThermalLine('-' * thermalWidth, align: TextAlign.center));
+
+  if (deliveryFee > 0) {
+    final menuSub = itemsSubtotal ?? (subtotal - deliveryFee);
+    lines.add(
+      ThermalLine.leftRight(
+        'Subtotal',
+        formatRupiah(menuSub),
+        width: thermalWidth,
+      ),
+    );
+    lines.add(
+      ThermalLine.leftRight(
+        'Ongkir',
+        formatRupiah(deliveryFee),
+        width: thermalWidth,
+      ),
+    );
+  }
 
   lines.add(
     ThermalLine.leftRight(

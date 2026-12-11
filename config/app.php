@@ -123,10 +123,9 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
-    'mobile_version' => '1.6.4',
-    'mobile_build_number' => 20,
-    'mobile_changelog' => "Pembaruan Versi 1.6.4:
-• Proteksi anti-bentrok nomor invoice multi-kasir (INV-YYYYMMDD-HHmmss-XX).
-• Kunci idempotensi UUID untuk menjamin tidak ada transaksi hilang saat sinkronisasi.
-• Peningkatan keamanan API & otorisasi pengeluaran.",
+    'mobile_version' => '1.7.4',
+    'mobile_build_number' => 25,
+    'mobile_changelog' => "Pembaruan Versi 1.7.4:
+• Tambah pilihan tipe pesanan: Minum di Tempat, Take Away, dan Delivery.
+• Input nominal ongkos kirim untuk pesanan Delivery dan tampil di struk.",
 ];

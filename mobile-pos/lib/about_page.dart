@@ -20,7 +20,7 @@ class _ChangelogEntry {
 
 const List<_ChangelogEntry> _changelog = [
   _ChangelogEntry(
-    version: '1.7.3',
+    version: '1.7.4',
     date: '29 November 2026',
     points: [
       'Halaman Pengaturan Terpadu: Seluruh pengaturan printer Bluetooth, QRIS offline, informasi struk toko, tentang aplikasi, hingga keluar akun kini terkumpul rapi dalam satu halaman.',

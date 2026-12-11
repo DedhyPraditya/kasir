@@ -352,6 +352,8 @@ Future<void> showCheckoutSuccessDialog(
   required double amountPaid,
   required double change,
   required bool autoPrinted,
+  String orderType = 'dine_in',
+  double deliveryFee = 0,
   Future<void> Function()? onPreviewAndPrint,
 }) {
   return showDialog<void>(
@@ -384,6 +386,9 @@ Future<void> showCheckoutSuccessDialog(
                 fontSize: 16,
               ),
             ),
+            Text('Tipe: ${orderTypeLabel(orderType)}'),
+            if (deliveryFee > 0)
+              Text('Ongkos Kirim: ${formatRupiah(deliveryFee)}'),
             Text('Metode: ${paymentMethod == 'cash' ? 'Tunai' : 'QRIS'}'),
             if (paymentMethod == 'cash') ...[
               Text('Uang Diterima: ${formatRupiah(amountPaid)}'),

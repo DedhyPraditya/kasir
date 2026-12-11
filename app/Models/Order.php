@@ -19,12 +19,23 @@ class Order extends Model
         'invoice_number',
         'client_uuid',
         'customer_name',
+        'order_type',
         'subtotal',
+        'delivery_fee',
         'total',
         'payment_method',
         'status',
         'created_at',
     ];
+
+    public static function typeLabel(?string $type): string
+    {
+        return match ($type) {
+            'take_away' => 'Take Away',
+            'delivery'  => 'Delivery',
+            default     => 'Minum di Tempat',
+        };
+    }
 
     public function items()
     {
@@ -41,11 +52,12 @@ class Order extends Model
         $setting = ReceiptSetting::current();
 
         return $setting->printOptions() + [
-            'invoice'   => $this->invoice_number,
-            'date'      => $this->created_at?->format('d/m/Y H:i'),
-            'kasir'     => $kasir,
-            'customer'  => $this->customer_name,
-            'items'     => $this->items->map(fn (OrderItem $item) => [
+            'invoice'      => $this->invoice_number,
+            'date'         => $this->created_at?->format('d/m/Y H:i'),
+            'kasir'        => $kasir,
+            'customer'     => $this->customer_name,
+            'order_type'   => self::typeLabel($this->order_type),
+            'items'        => $this->items->map(fn (OrderItem $item) => [
                 'name'     => trim($item->product_name.($item->variant_name ? ' - '.$item->variant_name : '')),
                 'qty'      => (int) $item->quantity,
                 'price'    => (float) $item->price,
@@ -55,11 +67,13 @@ class Order extends Model
                     'price' => (float) $topping->price,
                 ])->values()->all(),
             ])->values()->all(),
-            'total'     => (float) $this->total,
-            'method'    => $this->payment_method,
-            'paid'      => $this->payment_method === 'cash' && $kembalian !== null ? (float) $this->total + $kembalian : null,
-            'change'    => $this->payment_method === 'cash' && $kembalian !== null ? (float) $kembalian : null,
-            'reprint'   => $reprint,
+            'subtotal'     => (float) $this->subtotal,
+            'delivery_fee' => (float) ($this->delivery_fee ?? 0),
+            'total'        => (float) $this->total,
+            'method'       => $this->payment_method,
+            'paid'         => $this->payment_method === 'cash' && $kembalian !== null ? (float) $this->total + $kembalian : null,
+            'change'       => $this->payment_method === 'cash' && $kembalian !== null ? (float) $kembalian : null,
+            'reprint'      => $reprint,
         ];
     }
 }

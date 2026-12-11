@@ -31,6 +31,8 @@ class Pos extends Component
     // Modal Payment State
     public $showPaymentModal = false;
     public $paymentMethod = 'cash';
+    public $orderType = 'dine_in';
+    public $deliveryFee = '';
     public $customerName = '';
     public $amountPaid = '';
 
@@ -107,9 +109,29 @@ class Pos extends Component
         })->values()->toArray();
     }
 
-    public function getTotalProperty()
+    public function getSubtotalProperty()
     {
         return collect($this->cart)->sum('subtotal');
+    }
+
+    public function getDeliveryFeeAmountProperty()
+    {
+        return $this->orderType === 'delivery' && is_numeric($this->deliveryFee)
+            ? max(0, (float) $this->deliveryFee)
+            : 0.0;
+    }
+
+    public function getTotalProperty()
+    {
+        return $this->subtotal + $this->deliveryFeeAmount;
+    }
+
+    public function updatedOrderType($value): void
+    {
+        if ($value !== 'delivery') {
+            $this->deliveryFee = '';
+            $this->resetValidation('deliveryFee');
+        }
     }
 
     public function getQrisImageProperty()
@@ -137,6 +159,8 @@ class Pos extends Component
         if (empty($this->cart)) return;
         $this->showPaymentModal = true;
         $this->paymentMethod = 'cash';
+        $this->orderType = 'dine_in';
+        $this->deliveryFee = '';
         $this->amountPaid = '';
         $this->customerName = '';
     }
@@ -199,14 +223,23 @@ class Pos extends Component
             return;
         }
 
-        $total = collect($verifiedLines)->sum('subtotal');
+        $subtotal = collect($verifiedLines)->sum('subtotal');
+        $deliveryFee = $this->orderType === 'delivery' && is_numeric($this->deliveryFee)
+            ? max(0, (float) $this->deliveryFee)
+            : 0.0;
+        $total = $subtotal + $deliveryFee;
 
         $this->validate([
             'customerName' => 'required|string|max:255',
+            'orderType' => 'required|in:dine_in,take_away,delivery',
+            'deliveryFee' => $this->orderType === 'delivery' ? 'required|numeric|min:0' : 'nullable',
             'paymentMethod' => 'required|in:cash,qris',
             'amountPaid' => $this->paymentMethod === 'cash' ? 'required|numeric|min:' . $total : 'nullable',
         ], [
             'customerName.required' => 'Nama pelanggan wajib diisi sebelum membayar.',
+            'deliveryFee.required' => 'Ongkos kirim wajib diisi untuk pesanan Delivery.',
+            'deliveryFee.numeric' => 'Ongkos kirim harus berupa angka.',
+            'deliveryFee.min' => 'Ongkos kirim tidak boleh kurang dari 0.',
             'amountPaid.required' => 'Nominal uang harus diisi jika bayar tunai.',
             'amountPaid.min' => 'Nominal uang tidak cukup! Minimal Rp ' . number_format($total, 0, ',', '.'),
         ]);
@@ -217,11 +250,13 @@ class Pos extends Component
         $invoiceNumber = 'INV-' . date('Ymd-His') . '-' . $suffix;
 
         // H2 & L7: Simpan Order + Items dalam satu transaksi database
-        $order = DB::transaction(function () use ($invoiceNumber, $total, $verifiedLines) {
+        $order = DB::transaction(function () use ($invoiceNumber, $subtotal, $deliveryFee, $total, $verifiedLines) {
             $order = Order::create([
                 'invoice_number' => $invoiceNumber,
                 'customer_name' => $this->customerName,
-                'subtotal' => $total,
+                'order_type' => $this->orderType,
+                'subtotal' => $subtotal,
+                'delivery_fee' => $deliveryFee,
                 'total' => $total,
                 'payment_method' => $this->paymentMethod,
                 'status' => 'completed',
