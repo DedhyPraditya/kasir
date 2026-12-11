@@ -265,31 +265,36 @@ class _HistoryPageState extends State<HistoryPage> {
         'Tipe',
         orderTypeLabel(orderType),
       );
-      await widget.printer.printNewLine();
+      await ReceiptSettings.printDivider(widget.printer);
 
       for (final item in items) {
-        await widget.printer.printCustom(item['name'] ?? '', 1, 0);
+        final String itemName = (item['name'] ?? '').toString();
+        for (final wrapped in ReceiptSettings.wrapText(itemName)) {
+          await widget.printer.printCustom(wrapped, 1, 0);
+        }
         final int qty = item['quantity'] as int;
         final double price = item['price'] as double;
         final double sub = item['subtotal'] as double;
-        await widget.printer.printLeftRight(
-          '$qty x ${price.toStringAsFixed(0)}',
-          sub.toStringAsFixed(0),
-          0,
+        await ReceiptSettings.printField(
+          widget.printer,
+          '$qty x ${formatThousands(price.round())}',
+          formatThousands(sub.round()),
         );
         for (final tn in _extractToppings(item['toppings'])) {
-          await widget.printer.printCustom('+ $tn', 1, 0);
+          for (final wrapped in ReceiptSettings.wrapText('+ $tn')) {
+            await widget.printer.printCustom(wrapped, 1, 0);
+          }
         }
       }
 
-      await widget.printer.printCustom('--------------------------', 1, 1);
+      await ReceiptSettings.printDivider(widget.printer);
       if (deliveryFee > 0) {
         final menuSub = itemsSubtotal ?? (total - deliveryFee);
-        await widget.printer.printLeftRight('Subtotal', formatRupiah(menuSub), 0);
-        await widget.printer.printLeftRight('Ongkir', formatRupiah(deliveryFee), 0);
+        await ReceiptSettings.printField(widget.printer, 'Subtotal', formatRupiah(menuSub));
+        await ReceiptSettings.printField(widget.printer, 'Ongkir', formatRupiah(deliveryFee));
       }
-      await widget.printer.printLeftRight('TOTAL', formatRupiah(total), 1);
-      await widget.printer.printLeftRight('Metode', method.toUpperCase(), 0);
+      await ReceiptSettings.printField(widget.printer, 'TOTAL', formatRupiah(total));
+      await ReceiptSettings.printField(widget.printer, 'Metode', method.toUpperCase());
       await widget.printer.printNewLine();
       await widget.receiptSettings.printFooter(widget.printer, reprint: true);
 

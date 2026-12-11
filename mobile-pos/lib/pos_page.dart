@@ -519,51 +519,60 @@ class _PosHomePageState extends State<PosHomePage> {
         'Tipe',
         orderTypeLabel(orderType),
       );
-      await _printer.printNewLine();
+      await ReceiptSettings.printDivider(_printer);
 
       for (final item in items) {
         final String label = (item['name'] ?? 'Produk').toString();
-        await _printer.printCustom(label, 1, 0);
+        for (final wrapped in ReceiptSettings.wrapText(label)) {
+          await _printer.printCustom(wrapped, 1, 0);
+        }
 
         final int qty = (item['quantity'] as num?)?.toInt() ?? 1;
         final double price = (item['price'] as num?)?.toDouble() ?? 0;
         final double itemSubtotal =
             (item['subtotal'] as num?)?.toDouble() ?? (qty * price);
 
-        await _printer.printLeftRight(
-          '$qty x ${price.toStringAsFixed(0)}',
-          itemSubtotal.toStringAsFixed(0),
-          0,
+        await ReceiptSettings.printField(
+          _printer,
+          '$qty x ${formatThousands(price.round())}',
+          formatThousands(itemSubtotal.round()),
         );
 
         final List<dynamic> toppings = item['toppings'] as List<dynamic>? ?? [];
         for (final top in toppings) {
           final String topName =
               top is String ? top : (top['topping_name'] as String? ?? '');
+          final double topPrice =
+              top is Map ? parsePosDouble(top['price']) : 0.0;
           if (topName.isNotEmpty) {
-            await _printer.printCustom('+ $topName', 1, 0);
+            final topText = topPrice > 0
+                ? '+ $topName (${formatThousands(topPrice.round())})'
+                : '+ $topName';
+            for (final wrapped in ReceiptSettings.wrapText(topText)) {
+              await _printer.printCustom(wrapped, 1, 0);
+            }
           }
         }
       }
 
-      await _printer.printCustom('--------------------------', 1, 1);
+      await ReceiptSettings.printDivider(_printer);
 
       if (deliveryFee > 0) {
         final menuSub = itemsSubtotal ?? (subtotal - deliveryFee);
-        await _printer.printLeftRight('Subtotal', formatRupiah(menuSub), 0);
-        await _printer.printLeftRight('Ongkir', formatRupiah(deliveryFee), 0);
+        await ReceiptSettings.printField(_printer, 'Subtotal', formatRupiah(menuSub));
+        await ReceiptSettings.printField(_printer, 'Ongkir', formatRupiah(deliveryFee));
       }
 
-      await _printer.printLeftRight('TOTAL', formatRupiah(subtotal), 1);
-      await _printer.printLeftRight(
+      await ReceiptSettings.printField(_printer, 'TOTAL', formatRupiah(subtotal));
+      await ReceiptSettings.printField(
+        _printer,
         'Metode',
         paymentMethod.toLowerCase() == 'cash' ? 'CASH' : 'QRIS',
-        0,
       );
 
       if (paymentMethod.toLowerCase() == 'cash' && amountPaid > 0) {
-        await _printer.printLeftRight('Tunai', formatRupiah(amountPaid), 0);
-        await _printer.printLeftRight('Kembalian', formatRupiah(change), 0);
+        await ReceiptSettings.printField(_printer, 'Tunai', formatRupiah(amountPaid));
+        await ReceiptSettings.printField(_printer, 'Kembali', formatRupiah(change));
       }
 
       await _printer.printNewLine();

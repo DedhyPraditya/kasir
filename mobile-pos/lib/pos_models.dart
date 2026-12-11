@@ -200,7 +200,9 @@ List<ThermalLine> buildThermalLines({
     ),
   );
   for (final line in receiptSettings.header) {
-    lines.add(ThermalLine(line, align: TextAlign.center));
+    for (final wrapped in ReceiptSettings.wrapText(line, width: thermalWidth)) {
+      lines.add(ThermalLine(wrapped, align: TextAlign.center));
+    }
   }
   lines.add(const ThermalLine(''));
 
@@ -216,7 +218,7 @@ List<ThermalLine> buildThermalLines({
       lines.add(ThermalLine(line));
     }
   }
-  lines.add(const ThermalLine(''));
+  lines.add(ThermalLine('-' * thermalWidth, align: TextAlign.center));
 
   for (final item in items) {
     final String label = (item['name'] ?? 'Produk').toString();
@@ -232,8 +234,8 @@ List<ThermalLine> buildThermalLines({
     lines.add(ThermalLine(label, bold: true));
     lines.add(
       ThermalLine.leftRight(
-        '$qty x ${price.toStringAsFixed(0)}',
-        realSubtotal.toStringAsFixed(0),
+        '$qty x ${formatThousands(price.round())}',
+        formatThousands(realSubtotal.round()),
         width: thermalWidth,
       ),
     );
@@ -242,8 +244,13 @@ List<ThermalLine> buildThermalLines({
     for (final top in toppings) {
       final String topName =
           top is String ? top : (top['topping_name'] as String? ?? '');
+      final double topPrice =
+          top is Map ? parsePosDouble(top['price']) : 0.0;
       if (topName.isNotEmpty) {
-        lines.add(ThermalLine('+ $topName'));
+        final topText = topPrice > 0
+            ? '+ $topName (${formatThousands(topPrice.round())})'
+            : '+ $topName';
+        lines.add(ThermalLine(topText));
       }
     }
   }
@@ -303,7 +310,9 @@ List<ThermalLine> buildThermalLines({
 
   lines.add(const ThermalLine(''));
   for (final line in receiptSettings.footer) {
-    lines.add(ThermalLine(line, align: TextAlign.center));
+    for (final wrapped in ReceiptSettings.wrapText(line, width: thermalWidth)) {
+      lines.add(ThermalLine(wrapped, align: TextAlign.center));
+    }
   }
 
   return lines;

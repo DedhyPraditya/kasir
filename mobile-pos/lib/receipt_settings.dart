@@ -92,6 +92,32 @@ class ReceiptSettings {
   /// Lebar karakter kertas 58 mm.
   static const int paperWidth = 32;
 
+  /// Word-wrap teks agar tidak terpotong di tengah kata/tanda baca pada kertas 32 kolom.
+  static List<String> wrapText(String text, {int width = paperWidth}) {
+    final words = text.trim().split(RegExp(r'\s+'));
+    final lines = <String>[];
+    var current = '';
+    for (final word in words) {
+      if (word.isEmpty) continue;
+      if (current.isEmpty) {
+        current = word;
+      } else if (current.length + 1 + word.length <= width) {
+        current = '$current $word';
+      } else {
+        lines.add(current);
+        current = word;
+      }
+      while (current.length > width) {
+        lines.add(current.substring(0, width));
+        current = current.substring(width);
+      }
+    }
+    if (current.isNotEmpty || lines.isEmpty) {
+      lines.add(current);
+    }
+    return lines;
+  }
+
   /// Baris "label ... nilai" dengan nilai rata kanan selebar kertas. Nilai yang
   /// terlalu panjang turun ke baris berikutnya, tetap rata kanan.
   /// (printLeftRight bawaan plugin memakai kolom tetap 15 karakter sehingga
@@ -108,6 +134,11 @@ class ReceiptSettings {
     return lines;
   }
 
+  /// Cetak garis pemisah penuh 32 karakter.
+  static Future<void> printDivider(BlueThermalPrinter printer) async {
+    await printer.printCustom('-' * paperWidth, 1, 0);
+  }
+
   /// Cetak baris info transaksi (No, Tgl, Kasir, Pelanggan).
   static Future<void> printField(BlueThermalPrinter printer, String label, String value) async {
     for (final line in fieldLines(label, value)) {
@@ -119,7 +150,9 @@ class ReceiptSettings {
   Future<void> printHeader(BlueThermalPrinter printer) async {
     await printer.printCustom(store, 3, 1);
     for (final line in header) {
-      await printer.printCustom(line, 1, 1);
+      for (final wrapped in wrapText(line)) {
+        await printer.printCustom(wrapped, 1, 1);
+      }
     }
     await printer.printNewLine();
   }
@@ -132,7 +165,9 @@ class ReceiptSettings {
       await printer.printCustom('** CETAK ULANG **', 1, 1);
     }
     for (final line in footer) {
-      await printer.printCustom(line, 1, 1);
+      for (final wrapped in wrapText(line)) {
+        await printer.printCustom(wrapped, 1, 1);
+      }
     }
     for (var i = 0; i < feedLines; i++) {
       await printer.printNewLine();
